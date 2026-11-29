@@ -8,6 +8,7 @@ import sys
 from . import __version__
 from .core import plan as make_plan
 from .media import MediaError
+from .models import Plan
 from .styles import STYLES
 
 
@@ -23,12 +24,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("video", help="video file to analyse")
     parser.add_argument("-o", "--output", help="write the plan as JSON to this file")
     parser.add_argument("--style", default="energetic", choices=list(STYLES))
+    parser.add_argument("--start", type=float, help="only suggest cues from this time (seconds)")
+    parser.add_argument("--end", type=float, help="only suggest cues up to this time (seconds)")
+    parser.add_argument("--keep", help="a plan JSON whose cues you've accepted and want kept")
     parser.add_argument("--version", action="version", version=f"fxcue {__version__}")
     args = parser.parse_args(argv)
 
     try:
-        result = make_plan(args.video, style=args.style)
-    except (FileNotFoundError, MediaError) as exc:
+        keep = Plan.load(args.keep) if args.keep else None
+        result = make_plan(args.video, style=args.style, start=args.start, end=args.end, keep=keep)
+    except (FileNotFoundError, MediaError, ValueError) as exc:
         print(f"fxcue: {exc}", file=sys.stderr)
         return 1
 

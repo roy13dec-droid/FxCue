@@ -71,8 +71,13 @@ class Rule:
         ]
 
 
-def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: float) -> list[Cue]:
+def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: float,
+               locked: list[Cue] | tuple = ()) -> list[Cue]:
     """Remove collisions so effects never pile up.
+
+    ``locked`` cues (ones the user already accepted) are never removed: they are not
+    returned, but new cues must keep their distance from them and they count towards
+    the per-minute limit.
 
     1. Visual cues are accepted by priority, then strength; a visual cue is dropped if an accepted one is
        within ``min_gap`` seconds (and two visual cues never share a moment).
@@ -84,18 +89,23 @@ def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: f
     visuals = [c for c in cues if c.is_visual]
     audios = [c for c in cues if not c.is_visual]
 
-    accepted: list[Cue] = []
+    locked_visuals = [c for c in locked if c.is_visual]
+    accepted: list[Cue] = list(locked_visuals)
     for cue in sorted(visuals, key=lambda c: (-c.priority, -c.strength, c.time)):
         if all(abs(cue.time - a.time) >= max(min_gap, 1e-6) for a in accepted):
             accepted.append(cue)
 
     by_minute: dict[int, list[Cue]] = defaultdict(list)
     for cue in accepted:
-        by_minute[int(cue.time // 60)].append(cue)
+        if cue not in locked_visuals:
+            by_minute[int(cue.time // 60)].append(cue)
+    locked_per_minute: dict[int, int] = defaultdict(int)
+    for cue in locked_visuals:
+        locked_per_minute[int(cue.time // 60)] += 1
     kept_visuals: list[Cue] = []
-    for bucket in by_minute.values():
+    for minute, bucket in by_minute.items():
         bucket.sort(key=lambda c: (-c.priority, -c.strength, c.time))
-        kept_visuals.extend(bucket[:max_per_minute])
+        kept_visuals.extend(bucket[:max(0, max_per_minute - locked_per_minute[minute])])
 
     def near(a: Cue, b: Cue) -> bool:
         return abs(a.time - b.time) <= PAIR_WINDOW
@@ -106,8 +116,9 @@ def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: f
         if partners:
             keep = any(v in kept_visuals for v in partners)
         else:
-            keep = not any(near(v, cue) for v in kept_visuals)
-        if keep and not any(near(a, cue) for a in kept_audio):
+            keep = not any(near(v, cue) for v in kept_visuals + locked_visuals)
+        locked_audio = [a for a in locked if not a.is_visual]
+        if keep and not any(near(a, cue) for a in kept_audio + locked_audio):
             kept_audio.append(cue)
 
     return sorted(kept_visuals + kept_audio, key=lambda c: (c.time, not c.is_visual))

@@ -107,6 +107,22 @@ the visual effect it belongs to is dropped.
 `duration` is a suggested length in seconds; apps may ignore it. Load a saved
 plan with `fxcue.Plan.load("plan.json")`.
 
+## Re-plan part of a video
+
+Trimmed the outro or swapped a scene? Keep the cues your user already accepted and get
+fresh suggestions only for the part that changed:
+
+```python
+accepted = fxcue.Plan.load("accepted.json")          # or a list of Cue objects
+plan = fxcue.plan("video_v2.mp4", start=42.0, keep=accepted)
+```
+
+- `start` / `end` (seconds) limit where **new** cues are suggested.
+- `keep` cues come back unchanged; new suggestions keep their distance from them and
+  respect the style's per-minute limit. Kept cues past the end of a trimmed video are dropped.
+
+From the command line: `fxcue video_v2.mp4 --start 42 --keep accepted.json -o plan.json`
+
 ## Customise
 
 **Your own rules** replace the style's rules but keep its spacing:
