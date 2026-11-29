@@ -1,0 +1,107 @@
+"""Rules turn detector Events into effect Cues; the spacing pass keeps plans uncluttered."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from .models import EFFECTS, Cue, Event
+
+REASONS = {
+    "scene_change": "scene change",
+    "loud_peak": "loud moment",
+    "beat": "music beat",
+    "onset": "strong hit",
+}
+
+#: Suggested effect lengths in seconds (apps may ignore them).
+DEFAULT_DURATIONS = {
+    "transition": 0.5,
+    "zoom_in": 0.4,
+    "punch_zoom": 0.25,
+    "shake": 0.3,
+    "flash": 0.1,
+    "whoosh_sfx": 0.6,
+    "impact_sfx": 0.4,
+}
+
+PAIR_WINDOW = 0.1  # seconds: an audio cue this close to a visual cue from the same source belongs to it
+
+
+@dataclass
+class Rule:
+    """When an event of ``kind`` with at least ``min_strength`` occurs, suggest ``effects``.
+
+    If ``strong_effect`` is set and the event's strength is at least ``strong_at``, the first
+    visual effect in ``effects`` is replaced by ``strong_effect``.
+    """
+
+    kind: str
+    effects: list[str]
+    min_strength: float = 0.0
+    strong_effect: str | None = None
+    strong_at: float = 0.85
+    durations: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_DURATIONS))
+
+    def __post_init__(self) -> None:
+        for name in [*self.effects, *([self.strong_effect] if self.strong_effect else [])]:
+            if name not in EFFECTS:
+                raise ValueError(f"Unknown effect {name!r} in rule for {self.kind!r}")
+
+    def apply(self, event: Event) -> list[Cue]:
+        if event.kind != self.kind or event.strength < self.min_strength:
+            return []
+        effects = list(self.effects)
+        if self.strong_effect and event.strength >= self.strong_at:
+            for i, name in enumerate(effects):
+                if name not in ("whoosh_sfx", "impact_sfx"):
+                    effects[i] = self.strong_effect
+                    break
+        reason = REASONS.get(event.kind, event.kind.replace("_", " "))
+        return [
+            Cue(event.time, name, event.strength, reason, event.source,
+                duration=self.durations.get(name, 0.0))
+            for name in effects
+        ]
+
+
+def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: float) -> list[Cue]:
+    """Remove collisions so effects never pile up.
+
+    1. Visual cues are accepted strongest-first; a visual cue is dropped if an accepted one is
+       within ``min_gap`` seconds (and two visual cues never share a moment).
+    2. In each minute of the video at most ``max_per_minute`` visual cues survive (strongest kept).
+    3. An audio cue paired with a visual cue (same source, within 0.1 s) survives only if that
+       visual cue survived; an unpaired audio cue survives unless a visual cue sits on top of it.
+       At most one audio cue is kept per 0.1 s.
+    """
+    visuals = [c for c in cues if c.is_visual]
+    audios = [c for c in cues if not c.is_visual]
+
+    accepted: list[Cue] = []
+    for cue in sorted(visuals, key=lambda c: (-c.strength, c.time)):
+        if all(abs(cue.time - a.time) >= max(min_gap, 1e-6) for a in accepted):
+            accepted.append(cue)
+
+    by_minute: dict[int, list[Cue]] = defaultdict(list)
+    for cue in accepted:
+        by_minute[int(cue.time // 60)].append(cue)
+    kept_visuals: list[Cue] = []
+    for bucket in by_minute.values():
+        bucket.sort(key=lambda c: (-c.strength, c.time))
+        kept_visuals.extend(bucket[:max_per_minute])
+
+    def near(a: Cue, b: Cue) -> bool:
+        return abs(a.time - b.time) <= PAIR_WINDOW
+
+    kept_audio: list[Cue] = []
+    for cue in sorted(audios, key=lambda c: (-c.strength, c.time)):
+        partners = [v for v in visuals if v.source == cue.source and near(v, cue)]
+        if partners:
+            keep = any(v in kept_visuals for v in partners)
+        else:
+            keep = not any(near(v, cue) for v in kept_visuals)
+        if keep and not any(near(a, cue) for a in kept_audio):
+            kept_audio.append(cue)
+
+    return sorted(kept_visuals + kept_audio, key=lambda c: (c.time, not c.is_visual))
