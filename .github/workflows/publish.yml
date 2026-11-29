@@ -1,13 +1,17 @@
 name: Publish to PyPI
 
-# Runs when a GitHub Release is published. Uses PyPI trusted publishing:
-# no API tokens are stored in this repository.
+# Runs when a version tag (v1.2.3) is pushed or a GitHub Release is published.
+# Uses PyPI trusted publishing: no API tokens are stored in this repository.
 on:
+  push:
+    tags: ["v*"]
   release:
     types: [published]
 
 jobs:
   build:
+    # A release made from an already-pushed tag would publish twice; only the tag push publishes.
+    if: github.event_name == 'push' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
