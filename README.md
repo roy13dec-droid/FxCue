@@ -143,4 +143,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Apache 2.0 © Anal Kanti Roy. See [LICENSE](LICENSE).
+MIT © Anal Kanti Roy. See [LICENSE](LICENSE).
