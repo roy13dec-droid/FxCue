@@ -100,24 +100,47 @@ def header(img, text):
 
 # ---------------------------------------------------------------- sound effects
 
-def sfx_track(cues, n):
+def _whoosh(rng, length):
+    """Soft air whoosh: noise whose pitch sweeps up then back down, like something passing by."""
+    from scipy.signal import istft, stft
+
+    noise = rng.standard_normal(length + 2048)
+    f, _, z = stft(noise, fs=SR, nperseg=1024, noverlap=768)
+    frames = z.shape[1]
+    pos = np.linspace(0, 1, frames)
+    # centre frequency: 250 Hz -> ~1.8 kHz at the pass-by point (60%) -> 400 Hz
+    centre = np.where(pos < 0.6, 250 * (1800 / 250) ** (pos / 0.6),
+                      1800 * (400 / 1800) ** ((pos - 0.6) / 0.4))
+    width = centre * 0.9  # wide, breathy band
+    shape = np.exp(-0.5 * ((f[:, None] - centre[None, :]) / width[None, :]) ** 2)
+    _, y = istft(z * shape, fs=SR, nperseg=1024, noverlap=768)
+    y = y[:length]
+    t = np.linspace(0, 1, length)
+    env = np.where(t < 0.6, (t / 0.6) ** 2, ((1 - t) / 0.4) ** 1.5)  # slow swell, quick tail
+    y = y * env
+    return (y / (np.abs(y).max() + 1e-9)).astype(np.float32)
+
+
+def _impact(rng, length):
+    tt = np.arange(length) / SR
+    thump = np.sin(2 * math.pi * (40 + 40 * np.exp(-tt / 0.03)) * tt) * np.exp(-tt / 0.15)
+    click = rng.standard_normal(length) * np.exp(-tt / 0.008) * 0.3
+    y = thump + click
+    return (y / np.abs(y).max()).astype(np.float32)
+
+
+def sfx_track(cues, n, level):
+    """Sound effects mixed relative to the soundtrack's own loudness (``level`` = its RMS)."""
     rng = np.random.default_rng(0)
     out = np.zeros(n, np.float32)
+    level = max(level, 0.02)
     for c in cues:
         if c.effect == "whoosh_sfx":
-            length = int(0.6 * SR)
-            start = int((c.time - 0.35) * SR)
-            noise = rng.standard_normal(length).astype(np.float32)
-            # rising then falling band of noise: a simple 'whoosh'
-            env = np.sin(np.linspace(0, math.pi, length)) ** 2
-            smooth = np.convolve(noise, np.ones(12) / 12, mode="same")
-            snd = 0.5 * smooth * env
+            snd = _whoosh(rng, int(0.55 * SR)) * level * 1.2
+            start = int((c.time - 0.55 * 0.6) * SR)  # pass-by point lands on the cut
         elif c.effect == "impact_sfx":
-            length = int(0.5 * SR)
+            snd = _impact(rng, int(0.5 * SR)) * level * 2.0
             start = int(c.time * SR)
-            tt = np.arange(length) / SR
-            snd = (0.9 * np.sin(2 * math.pi * 50 * tt) * np.exp(-tt / 0.12)
-                   + 0.3 * rng.standard_normal(length) * np.exp(-tt / 0.02)).astype(np.float32)
         else:
             continue
         a, b = max(0, start), min(n, start + len(snd))
@@ -171,7 +194,8 @@ def render(src, dst, style="energetic", side_by_side=False):
             y = audio[0][:n]
             base[:len(y)] = y
         wav = Path(tmp) / "audio.wav"
-        write_wav(wav, base + sfx_track(plan.cues, n))
+        level = float(np.sqrt(np.mean(base ** 2))) if base.any() else 0.05
+        write_wav(wav, base + sfx_track(plan.cues, n, level))
         subprocess.run([ffmpeg_path(), "-y", "-loglevel", "error", "-i", str(silent), "-i", str(wav),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20",
                         "-c:a", "aac", "-b:a", "160k", "-shortest", str(dst)], check=True)
