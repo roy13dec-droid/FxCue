@@ -9,7 +9,7 @@ auto-clippers and video tools. Your app decides how to show or apply each cue.
 
 ![fxcue demo: original video on the left, fxcue's suggested effects applied on the right](https://raw.githubusercontent.com/roy13dec-droid/FxCue/main/docs/demo.gif)
 
-*Left: the original. Right: fxcue's plan applied by the example preview script (with sound in the MP4).*
+*Left: the original. Right: fxcue's plan applied by the example preview script. Footage: [Big Buck Bunny](https://peach.blender.org) © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).*
 
 ```
    0:02.0  transition  1.0  scene change
