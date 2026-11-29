@@ -42,6 +42,7 @@ class Cue:
     reason: str
     source: str
     duration: float = 0.0
+    priority: int = 1  # higher wins when cues collide (scene change 3, loud 2, hit 1, beat 0)
 
     def __post_init__(self) -> None:
         if self.effect not in EFFECTS:

@@ -70,8 +70,10 @@ Effect names are generic, so your app can map each one to its own assets.
 | `energetic` | 1.5 s | 20 | everything above (default) |
 | `vlog`      | 2.5 s | 12 | transitions + whooshes, zooms |
 
-There is never more than one visual effect at the same moment. A sound effect
-is dropped when the visual effect it belongs to is dropped.
+There is never more than one visual effect at the same moment. When effects
+collide, story moments win over decoration: scene change > loud moment >
+strong hit > music beat, then the stronger one. A sound effect is dropped when
+the visual effect it belongs to is dropped.
 
 ## JSON output
 
@@ -82,7 +84,7 @@ is dropped when the visual effect it belongs to is dropped.
   "style": "energetic",
   "cues": [
     {"time": 2.0, "effect": "transition", "strength": 1.0,
-     "reason": "scene change", "source": "scenes", "duration": 0.5}
+     "reason": "scene change", "source": "scenes", "duration": 0.5, "priority": 3}
   ]
 }
 ```

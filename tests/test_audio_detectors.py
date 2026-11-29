@@ -56,3 +56,11 @@ def test_loudness_speech_pauses_no_spam(pauses_video):
 def test_loudness_speech_pauses_finds_shout(pauses_shout_video):
     events = LoudnessDetector().detect(_media(pauses_shout_video, 10.0))
     assert len(events) == 1 and abs(events[0].time - 8.5) < 0.15
+
+
+def test_loudness_music_finds_only_big_hits(music_hits_video):
+    """Routine drum kicks are not 'loud moments'; the two big hits are."""
+    events = LoudnessDetector().detect(_media(music_hits_video, 12.0))
+    times = [e.time for e in events]
+    assert len(times) == 2, times
+    assert abs(times[0] - 4.0) < 0.2 and abs(times[1] - 9.0) < 0.2

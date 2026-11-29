@@ -75,3 +75,18 @@ def test_styles_exist():
 def test_unknown_style_raises():
     with pytest.raises(ValueError, match="calm"):
         get_style("wild")
+
+
+def test_loud_moment_outranks_nearby_beat_flash():
+    """A real loud moment matters more than a decorative beat effect, even a 'stronger' one."""
+    style = get_style("energetic")
+    events = [Event(5.7, "loud_peak", 0.58, "loudness"), Event(5.8, "beat", 1.0, "beats")]
+    cues = [c for e in events for r in style.rules for c in r.apply(e)]
+    kept = space_cues(cues, style.min_gap, style.max_per_minute, duration=16)
+    assert [c.effect for c in kept if c.is_visual] == ["zoom_in"]
+
+
+def test_rule_priorities():
+    assert Rule("scene_change", ["transition"]).priority > Rule("loud_peak", ["zoom_in"]).priority
+    assert Rule("loud_peak", ["zoom_in"]).priority > Rule("onset", ["shake"]).priority
+    assert Rule("onset", ["shake"]).priority > Rule("beat", ["flash"]).priority

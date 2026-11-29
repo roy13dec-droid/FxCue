@@ -25,6 +25,9 @@ DEFAULT_DURATIONS = {
     "impact_sfx": 0.4,
 }
 
+#: When cues collide, the higher priority wins: story beats before decoration.
+PRIORITIES = {"scene_change": 3, "loud_peak": 2, "onset": 1, "beat": 0}
+
 PAIR_WINDOW = 0.1  # seconds: an audio cue this close to a visual cue from the same source belongs to it
 
 
@@ -42,8 +45,11 @@ class Rule:
     strong_effect: str | None = None
     strong_at: float = 0.85
     durations: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_DURATIONS))
+    priority: int | None = None  # defaults from PRIORITIES by event kind (1 for custom kinds)
 
     def __post_init__(self) -> None:
+        if self.priority is None:
+            self.priority = PRIORITIES.get(self.kind, 1)
         for name in [*self.effects, *([self.strong_effect] if self.strong_effect else [])]:
             if name not in EFFECTS:
                 raise ValueError(f"Unknown effect {name!r} in rule for {self.kind!r}")
@@ -60,7 +66,7 @@ class Rule:
         reason = REASONS.get(event.kind, event.kind.replace("_", " "))
         return [
             Cue(event.time, name, event.strength, reason, event.source,
-                duration=self.durations.get(name, 0.0))
+                duration=self.durations.get(name, 0.0), priority=self.priority)
             for name in effects
         ]
 
@@ -68,7 +74,7 @@ class Rule:
 def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: float) -> list[Cue]:
     """Remove collisions so effects never pile up.
 
-    1. Visual cues are accepted strongest-first; a visual cue is dropped if an accepted one is
+    1. Visual cues are accepted by priority, then strength; a visual cue is dropped if an accepted one is
        within ``min_gap`` seconds (and two visual cues never share a moment).
     2. In each minute of the video at most ``max_per_minute`` visual cues survive (strongest kept).
     3. An audio cue paired with a visual cue (same source, within 0.1 s) survives only if that
@@ -79,7 +85,7 @@ def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: f
     audios = [c for c in cues if not c.is_visual]
 
     accepted: list[Cue] = []
-    for cue in sorted(visuals, key=lambda c: (-c.strength, c.time)):
+    for cue in sorted(visuals, key=lambda c: (-c.priority, -c.strength, c.time)):
         if all(abs(cue.time - a.time) >= max(min_gap, 1e-6) for a in accepted):
             accepted.append(cue)
 
@@ -88,7 +94,7 @@ def space_cues(cues: list[Cue], min_gap: float, max_per_minute: int, duration: f
         by_minute[int(cue.time // 60)].append(cue)
     kept_visuals: list[Cue] = []
     for bucket in by_minute.values():
-        bucket.sort(key=lambda c: (-c.strength, c.time))
+        bucket.sort(key=lambda c: (-c.priority, -c.strength, c.time))
         kept_visuals.extend(bucket[:max_per_minute])
 
     def near(a: Cue, b: Cue) -> bool:

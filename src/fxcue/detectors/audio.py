@@ -19,7 +19,9 @@ class LoudnessDetector:
 
     A frame counts as loud when its RMS level is at least ``threshold_db`` above the
     clip's typical level: the median of its *active* frames (within ``active_range_db`` of
-    the loudest frame), so pauses and room tone don't make ordinary speech look loud. Loud regions closer than ``merge_gap`` seconds are merged, and
+    the loudest frame), so pauses and room tone don't make ordinary speech look loud.
+    Levels are averaged over ``smooth`` seconds first, so short routine transients such as
+    drum kicks don't count (those are the beat detector's job); sustained loud moments do. Loud regions closer than ``merge_gap`` seconds are merged, and
     each region is reported once, at its start.
     """
 
@@ -27,8 +29,9 @@ class LoudnessDetector:
     needs = "audio"
 
     def __init__(self, threshold_db: float = 6.0, merge_gap: float = 0.5,
-                 active_range_db: float = 30.0):
+                 active_range_db: float = 30.0, smooth: float = 0.25):
         self.threshold_db = threshold_db
+        self.smooth = smooth
         self.active_range_db = active_range_db
         self.merge_gap = merge_gap
 
@@ -41,30 +44,37 @@ class LoudnessDetector:
         import librosa
 
         rms = librosa.feature.rms(y=y, hop_length=HOP)[0]
-        db = librosa.amplitude_to_db(np.maximum(rms, 1e-10), ref=1.0)
+        raw_db = librosa.amplitude_to_db(np.maximum(rms, 1e-10), ref=1.0)
+        width = max(1, int(round(self.smooth * sr / HOP)))
+        if width > 1:
+            power = np.convolve(rms ** 2, np.ones(width) / width, mode="same")
+            db = librosa.amplitude_to_db(np.maximum(np.sqrt(power), 1e-10), ref=1.0)
+        else:
+            db = raw_db
         active = db[db >= db.max() - self.active_range_db]
         median = float(np.median(active))
         excess = db - median
-        loud = excess >= self.threshold_db
-        if not loud.any():
+        loud = np.flatnonzero(excess >= self.threshold_db)
+        if loud.size == 0:
             return []
         times = librosa.frames_to_time(np.arange(len(db)), sr=sr, hop_length=HOP)
+        gap_frames = max(1, int(round(self.merge_gap * sr / HOP)))
+
+        # Group loud frames into regions (frames closer than merge_gap belong together).
+        regions: list[list[int]] = [[loud[0], loud[0]]]
+        for i in loud[1:]:
+            if i - regions[-1][1] <= gap_frames:
+                regions[-1][1] = i
+            else:
+                regions.append([i, i])
 
         events: list[Event] = []
-        start = peak = None
-        last_t = -1e9
-        for t, is_loud, ex in zip(times, loud, excess):
-            if not is_loud:
-                continue
-            if start is not None and t - last_t <= self.merge_gap:
-                peak = max(peak, ex)
-            else:
-                if start is not None:
-                    events.append(self._event(start, peak))
-                start, peak = t, ex
-            last_t = t
-        if start is not None:
-            events.append(self._event(start, peak))
+        for start, end in regions:
+            # Smoothing spreads a region earlier; report where the actual sound gets loud.
+            span = np.arange(start, end + 1)
+            crossing = span[raw_db[span] - median >= self.threshold_db]
+            onset = int(crossing[0]) if crossing.size else int(start)
+            events.append(self._event(float(times[onset]), float(excess[span].max())))
         return events
 
     def _event(self, t: float, excess_db: float) -> Event:

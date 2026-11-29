@@ -124,3 +124,19 @@ def live_webm(media_dir):
             stdout=fh, check=True,
         )
     return out
+
+
+@pytest.fixture(scope="session")
+def music_hits_video(media_dir):
+    """12 s 'music': kick drum every 0.5 s over a soft pad, with two big hits at 4.0 s and 9.0 s."""
+    out = media_dir / "music_hits.mp4"
+    expr = ("0.5*sin(2*PI*60*t)*exp(-mod(t,0.5)*30)"
+            "+0.08*sin(2*PI*110*t)"
+            "+0.9*sin(2*PI*45*t)*exp(-(t-4)*4)*between(t,4,5)"
+            "+0.9*sin(2*PI*45*t)*exp(-(t-9)*4)*between(t,9,10)")
+    _ff(
+        "-f", "lavfi", "-i", "color=gray:s=160x90:d=12:r=25",
+        "-f", "lavfi", "-i", f"aevalsrc='{expr}':s=22050:d=12",
+        "-t", "12", *VIDEO, "-c:a", "aac", str(out),
+    )
+    return out
