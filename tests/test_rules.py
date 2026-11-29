@@ -90,3 +90,26 @@ def test_rule_priorities():
     assert Rule("scene_change", ["transition"]).priority > Rule("loud_peak", ["zoom_in"]).priority
     assert Rule("loud_peak", ["zoom_in"]).priority > Rule("onset", ["shake"]).priority
     assert Rule("onset", ["shake"]).priority > Rule("beat", ["flash"]).priority
+
+
+# Suggested by @drunk_vibecoder: the "seam" between accepted cues and a re-planned range.
+
+def test_seam_kept_zoom_blocks_new_cue_one_second_later():
+    """Accepted zoom at 0:41, fresh cue proposed at 0:42 -> no double zoom."""
+    kept = [Cue(41.0, "zoom_in", 0.3, "loud moment", "user")]
+    new = [Cue(42.0, "zoom_in", 1.0, "loud moment", "loudness"),
+           Cue(42.0, "impact_sfx", 1.0, "loud moment", "loudness")]
+    assert space_cues(new, min_gap=1.5, max_per_minute=20, duration=60, locked=kept) == []
+
+
+def test_seam_new_cue_allowed_once_past_min_gap():
+    kept = [Cue(41.0, "zoom_in", 0.3, "loud moment", "user")]
+    new = [Cue(42.5, "zoom_in", 1.0, "loud moment", "loudness")]
+    assert space_cues(new, min_gap=1.5, max_per_minute=20, duration=60, locked=kept) == new
+
+
+def test_seam_kept_cues_count_toward_per_minute_limit():
+    kept = [Cue(float(t), "zoom_in", 0.5, "loud moment", "user") for t in range(0, 60, 10)]  # 6 in minute 0
+    new = [Cue(5.0, "flash", 1.0, "music beat", "beats")]
+    calm = get_style("calm")  # max 6 visual cues per minute
+    assert space_cues(new, 0.0, calm.max_per_minute, duration=60, locked=kept) == []
