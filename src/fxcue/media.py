@@ -57,11 +57,24 @@ def _probe_text(path: str) -> str:
 def probe_duration(path: str) -> float:
     """Duration of the video in seconds."""
     text = _probe_text(path)
-    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", text)
-    if not m:
+    if "Duration:" not in text:
         raise MediaError(f"Could not read video file: {path}")
-    h, mnt, s = m.groups()
-    return int(h) * 3600 + int(mnt) * 60 + float(s)
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", text)
+    if m:
+        return _hms(*m.groups())
+    # Live/streamed files (e.g. browser recordings) have "Duration: N/A": decode to measure.
+    proc = subprocess.run(
+        [ffmpeg_path(), "-hide_banner", "-i", str(path), "-f", "null", "-"],
+        capture_output=True, text=True, errors="replace",
+    )
+    times = re.findall(r"time=(\d+):(\d+):(\d+(?:\.\d+)?)", proc.stderr)
+    if not times:
+        raise MediaError(f"Could not work out the length of video file: {path}")
+    return _hms(*times[-1])
+
+
+def _hms(h: str, m: str, s: str) -> float:
+    return int(h) * 3600 + int(m) * 60 + float(s)
 
 
 def has_audio(path: str) -> bool:

@@ -39,3 +39,8 @@ def test_ffmpeg_missing_message(monkeypatch):
     monkeypatch.setattr(media, "_bundled_ffmpeg", lambda: None)
     with pytest.raises(MediaError, match="FFmpeg"):
         media.ffmpeg_path()
+
+
+def test_duration_without_header(live_webm):
+    assert "N/A" in media._probe_text(str(live_webm))  # the fixture really lacks a duration
+    assert abs(media.probe_duration(str(live_webm)) - 3.0) < 0.15

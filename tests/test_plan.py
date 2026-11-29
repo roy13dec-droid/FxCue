@@ -65,3 +65,8 @@ def test_custom_detector_registered(short_video):
     finally:
         fxcue.unregister_detector("fake")
     assert not any(c.source == "fake" for c in fxcue.plan(str(short_video)).cues)
+
+
+def test_plan_live_webm(live_webm):
+    plan = fxcue.plan(str(live_webm))
+    assert abs(plan.duration - 3.0) < 0.15

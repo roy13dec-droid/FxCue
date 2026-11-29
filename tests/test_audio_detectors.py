@@ -47,3 +47,12 @@ def test_detectors_no_audio():
 
 def test_beats_short_clip_is_empty(short_video):
     assert BeatDetector().detect(_media(short_video, 0.5)) == []
+
+
+def test_loudness_speech_pauses_no_spam(pauses_video):
+    assert LoudnessDetector().detect(_media(pauses_video, 10.0)) == []
+
+
+def test_loudness_speech_pauses_finds_shout(pauses_shout_video):
+    events = LoudnessDetector().detect(_media(pauses_shout_video, 10.0))
+    assert len(events) == 1 and abs(events[0].time - 8.5) < 0.15

@@ -83,3 +83,44 @@ def short_video(media_dir):
         "-t", "0.5", *VIDEO, "-c:a", "aac", str(out),
     )
     return out
+
+
+def _pauses(media_dir, name, shout):
+    """10 s 'speech with pauses': faint room noise, three 0.6 s phrases at 1, 4 and 7 s.
+    With shout=True a much louder 0.3 s shout is added at 8.5 s."""
+    out = media_dir / name
+    expr = ("0.002*random(0)"
+            "+0.1*sin(2*PI*300*t)*(between(t,1,1.6)+between(t,4,4.6)+between(t,7,7.6))")
+    if shout:
+        expr += "+0.9*sin(2*PI*500*t)*between(t,8.5,8.8)"
+    _ff(
+        "-f", "lavfi", "-i", "color=gray:s=160x90:d=10:r=25",
+        "-f", "lavfi", "-i", f"aevalsrc='{expr}':s=22050:d=10",
+        "-t", "10", *VIDEO, "-c:a", "aac", str(out),
+    )
+    return out
+
+
+@pytest.fixture(scope="session")
+def pauses_video(media_dir):
+    return _pauses(media_dir, "pauses.mp4", shout=False)
+
+
+@pytest.fixture(scope="session")
+def pauses_shout_video(media_dir):
+    return _pauses(media_dir, "pauses_shout.mp4", shout=True)
+
+
+@pytest.fixture(scope="session")
+def live_webm(media_dir):
+    """3 s live-mode WebM (like a browser MediaRecorder file): its header has no duration."""
+    out = media_dir / "live.webm"
+    with open(out, "wb") as fh:
+        subprocess.run(
+            [ffmpeg_path(), "-loglevel", "error",
+             "-f", "lavfi", "-i", "color=red:s=160x90:d=3:r=25",
+             "-f", "lavfi", "-i", "sine=f=220:r=22050:d=3",
+             "-t", "3", "-c:v", "libvpx", "-c:a", "libopus", "-f", "webm", "-live", "1", "pipe:1"],
+            stdout=fh, check=True,
+        )
+    return out

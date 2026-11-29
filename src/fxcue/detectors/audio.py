@@ -18,15 +18,18 @@ class LoudnessDetector:
     """Finds moments much louder than the clip's own typical level.
 
     A frame counts as loud when its RMS level is at least ``threshold_db`` above the
-    clip's median level. Loud regions closer than ``merge_gap`` seconds are merged, and
+    clip's typical level: the median of its *active* frames (within ``active_range_db`` of
+    the loudest frame), so pauses and room tone don't make ordinary speech look loud. Loud regions closer than ``merge_gap`` seconds are merged, and
     each region is reported once, at its start.
     """
 
     name = "loudness"
     needs = "audio"
 
-    def __init__(self, threshold_db: float = 6.0, merge_gap: float = 0.5):
+    def __init__(self, threshold_db: float = 6.0, merge_gap: float = 0.5,
+                 active_range_db: float = 30.0):
         self.threshold_db = threshold_db
+        self.active_range_db = active_range_db
         self.merge_gap = merge_gap
 
     def detect(self, media) -> list[Event]:
@@ -39,7 +42,8 @@ class LoudnessDetector:
 
         rms = librosa.feature.rms(y=y, hop_length=HOP)[0]
         db = librosa.amplitude_to_db(np.maximum(rms, 1e-10), ref=1.0)
-        median = float(np.median(db))
+        active = db[db >= db.max() - self.active_range_db]
+        median = float(np.median(active))
         excess = db - median
         loud = excess >= self.threshold_db
         if not loud.any():
