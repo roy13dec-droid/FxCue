@@ -10,7 +10,7 @@ Thanks for helping! Good first contributions:
 ## Set up
 
 ```bash
-git clone https://github.com/<you>/fxcue && cd fxcue
+git clone https://github.com/roy13dec-droid/fxcue && cd fxcue
 pip install -e ".[dev]"
 pytest
 ```

@@ -7,7 +7,7 @@ name = "fxcue"
 version = "0.1.0"
 description = "Turn a video into a timestamped, explained effects plan (zooms, transitions, shakes, whooshes) for beginner-friendly editing apps."
 readme = "README.md"
-license = "MIT"
+license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Anal Kanti Roy" }]
 requires-python = ">=3.10"
@@ -25,6 +25,10 @@ dependencies = [
     "opencv-python-headless>=4.8",
     "imageio-ffmpeg>=0.5",
 ]
+
+[project.urls]
+Homepage = "https://github.com/roy13dec-droid/fxcue"
+Issues = "https://github.com/roy13dec-droid/fxcue/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "build"]
