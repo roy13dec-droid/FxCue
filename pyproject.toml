@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fxcue"
-version = "0.1.0"
+version = "0.1.1"
 description = "Turn a video into a timestamped, explained effects plan (zooms, transitions, shakes, whooshes) for beginner-friendly editing apps."
 readme = "README.md"
 license = "MIT"

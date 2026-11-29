@@ -7,6 +7,10 @@ effect cues (zooms, transitions, shakes, whooshes…), each with the reason it w
 placed there. It is built for developers making beginner-friendly editing apps,
 auto-clippers and video tools. Your app decides how to show or apply each cue.
 
+![fxcue demo: original video on the left, fxcue's suggested effects applied on the right](docs/demo.gif)
+
+*Left: the original. Right: fxcue's plan applied by the example preview script (with sound in the MP4).*
+
 ```
    0:02.0  transition  1.0  scene change
    0:02.0  whoosh_sfx  1.0  scene change
@@ -47,6 +51,17 @@ fxcue video.mp4                    # print the plan
 fxcue video.mp4 -o plan.json       # save it as JSON
 fxcue video.mp4 --style calm
 ```
+
+## See a plan
+
+`examples/preview.py` renders a rough preview of a plan (effects, sound effects and labels)
+so you can judge it by eye and ear:
+
+```bash
+python examples/preview.py video.mp4 preview.mp4 --side-by-side
+```
+
+It's an illustration: in your app, apply cues with your own effects.
 
 ## Effects
 
