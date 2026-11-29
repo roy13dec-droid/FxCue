@@ -74,14 +74,15 @@ class BeatDetector:
     name = "beats"
     needs = "audio"
 
-    def __init__(self, onset_threshold: float = 0.6):
+    def __init__(self, onset_threshold: float = 0.6, min_seconds: float = 2.0):
         self.onset_threshold = onset_threshold
+        self.min_seconds = min_seconds  # beat tracking is meaningless on very short clips
 
     def detect(self, media) -> list[Event]:
         if media.audio is None:
             return []
         y, sr = media.audio
-        if _is_silent(y) or len(y) < sr // 2:
+        if _is_silent(y) or len(y) < self.min_seconds * sr:
             return []
         import librosa
 

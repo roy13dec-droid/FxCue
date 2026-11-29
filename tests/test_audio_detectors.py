@@ -43,3 +43,7 @@ def test_detectors_no_audio():
     m = Media("x.mp4", None, 3.0)
     assert LoudnessDetector().detect(m) == []
     assert BeatDetector().detect(m) == []
+
+
+def test_beats_short_clip_is_empty(short_video):
+    assert BeatDetector().detect(_media(short_video, 0.5)) == []
