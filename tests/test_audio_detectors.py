@@ -64,3 +64,17 @@ def test_loudness_music_finds_only_big_hits(music_hits_video):
     times = [e.time for e in events]
     assert len(times) == 2, times
     assert abs(times[0] - 4.0) < 0.2 and abs(times[1] - 9.0) < 0.2
+
+
+def test_loudness_detail_is_checkable(bursts_video):
+    events = LoudnessDetector().detect(_media(bursts_video, 6.0))
+    for e in events:
+        assert "dB louder than the rest of the clip" in e.detail
+        assert "as loud to the ear" in e.detail
+
+
+def test_beat_detail_mentions_tempo(clicks_video):
+    beats = [e for e in BeatDetector().detect(_media(clicks_video, 8.0)) if e.kind == "beat"]
+    assert beats and "BPM" in beats[0].detail
+    bpm = int(beats[0].detail.split("about ")[1].split(" BPM")[0])
+    assert 110 <= bpm <= 130

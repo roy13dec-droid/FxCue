@@ -79,7 +79,11 @@ class LoudnessDetector:
 
     def _event(self, t: float, excess_db: float) -> Event:
         # 6 dB over the median -> 0.25, 24 dB or more -> 1.0
-        return Event(float(t), "loud_peak", excess_db / 24.0, self.name)
+        db = round(excess_db)
+        ear = 2 ** (db / 10)  # ~10 dB sounds about twice as loud
+        detail = (f"About {db} dB louder than the rest of the clip, "
+                  f"roughly {ear:.1f}x as loud to the ear")
+        return Event(float(t), "loud_peak", excess_db / 24.0, self.name, detail)
 
 
 class BeatDetector:
@@ -106,10 +110,11 @@ class BeatDetector:
             return []
         norm = env / top
 
-        _, beat_frames = librosa.beat.beat_track(onset_envelope=env, sr=sr, hop_length=HOP)
+        tempo, beat_frames = librosa.beat.beat_track(onset_envelope=env, sr=sr, hop_length=HOP)
+        bpm = int(round(float(np.atleast_1d(tempo)[0])))
         events = [
             Event(float(librosa.frames_to_time(f, sr=sr, hop_length=HOP)), "beat",
-                  float(norm[f]), self.name)
+                  float(norm[f]), self.name, f"On the beat of the music (about {bpm} BPM)")
             for f in np.atleast_1d(beat_frames)
         ]
         onset_frames = librosa.onset.onset_detect(
@@ -117,7 +122,8 @@ class BeatDetector:
         )
         events += [
             Event(float(librosa.frames_to_time(f, sr=sr, hop_length=HOP)), "onset",
-                  float(norm[f]), self.name)
+                  float(norm[f]), self.name,
+                  f"A sharp hit in the sound, {norm[f] * 100:.0f}% as strong as the hardest hit in the clip")
             for f in onset_frames
             if norm[f] >= self.onset_threshold
         ]

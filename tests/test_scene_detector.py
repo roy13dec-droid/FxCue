@@ -12,3 +12,8 @@ def test_scene_cuts(cuts_video):
 
 def test_single_shot_no_cuts(bursts_video):
     assert SceneDetector().detect(Media(str(bursts_video), None, 6.0)) == []
+
+
+def test_scene_detail(cuts_video):
+    e = SceneDetector().detect(Media(str(cuts_video), None, 6.0))[0]
+    assert "new shot" in e.detail

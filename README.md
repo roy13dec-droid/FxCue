@@ -99,13 +99,33 @@ the visual effect it belongs to is dropped.
   "style": "energetic",
   "cues": [
     {"time": 2.0, "effect": "transition", "strength": 1.0,
-     "reason": "scene change", "source": "scenes", "duration": 0.5, "priority": 3}
+     "reason": "scene change", "source": "scenes", "duration": 0.5, "priority": 3,
+     "explanation": "The picture changes completely here: a new shot starts"}
   ]
 }
 ```
 
 `duration` is a suggested length in seconds; apps may ignore it. Load a saved
 plan with `fxcue.Plan.load("plan.json")`.
+
+## Show beginners *why*
+
+Every cue has a short `reason` (`"loud moment"`) and an `explanation` with a measured,
+checkable number, something a beginner can verify by listening or watching:
+
+```
+0:09.5  zoom_in     About 19 dB louder than the rest of the clip, roughly 3.7x as loud to the ear
+0:11.9  transition  The picture changes completely here: a new shot starts
+0:21.4  flash       On the beat of the music (about 123 BPM)
+```
+
+Each cue also has a `strength` from 0 to 1, so your app doesn't have to treat every
+suggestion the same. For example, apply strong cues and offer weak ones as optional:
+
+```python
+apply   = [c for c in plan.cues if c.strength >= 0.6]
+suggest = [c for c in plan.cues if c.strength < 0.6]
+```
 
 ## Re-plan part of a video
 

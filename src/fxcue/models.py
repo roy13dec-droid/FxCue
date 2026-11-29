@@ -26,6 +26,7 @@ class Event:
     kind: str
     strength: float
     source: str
+    detail: str = ""  # plain-English, checkable description, e.g. "9 dB louder than the rest"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "time", float(self.time))
@@ -43,6 +44,7 @@ class Cue:
     source: str
     duration: float = 0.0
     priority: int = 1  # higher wins when cues collide (scene change 3, loud 2, hit 1, beat 0)
+    explanation: str = ""  # a sentence a beginner can check by watching/listening
 
     def __post_init__(self) -> None:
         if self.effect not in EFFECTS:

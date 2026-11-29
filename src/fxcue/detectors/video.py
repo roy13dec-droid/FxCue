@@ -43,6 +43,7 @@ class SceneDetector:
         manager.detect_scenes(video, show_progress=False)
         scenes = manager.get_scene_list(start_in_scene=True)
         return [
-            Event(_seconds(start), "scene_change", 1.0, self.name)
+            Event(_seconds(start), "scene_change", 1.0, self.name,
+                  "The picture changes completely here: a new shot starts")
             for start, _end in scenes[1:]
         ]

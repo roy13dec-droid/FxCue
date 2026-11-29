@@ -115,3 +115,14 @@ def test_invalid_range_raises(cuts_video):
         fxcue.plan(str(cuts_video), start=4.0, end=2.0)
     with pytest.raises(ValueError):
         fxcue.plan(str(cuts_video), start=-1.0)
+
+
+def test_plan_cues_have_explanations(cuts_video, bursts_video):
+    for path in (cuts_video, bursts_video):
+        plan = fxcue.plan(str(path))
+        assert plan.cues and all(c.explanation for c in plan.cues)
+
+
+def test_custom_detector_without_detail_gets_default_explanation(short_video):
+    plan = fxcue.plan(str(short_video), detectors=[FakeDetector()])
+    assert plan.cues[0].explanation  # falls back to a generic sentence for the event kind

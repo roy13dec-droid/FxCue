@@ -35,3 +35,15 @@ def test_plan_roundtrip(tmp_path):
     out = tmp_path / "plan.json"
     plan.save(out)
     assert Plan.load(out) == plan
+
+
+def test_cue_explanation_roundtrip_and_old_json(tmp_path):
+    plan = Plan(5.0, "calm", [Cue(1.0, "zoom_in", 0.5, "loud moment", "loudness",
+                                  explanation="About 9 dB louder than the rest of the clip")])
+    out = tmp_path / "p.json"
+    plan.save(out)
+    assert Plan.load(out).cues[0].explanation.startswith("About 9 dB")
+    old = {"schema_version": 1, "duration": 5.0, "style": "calm",
+           "cues": [{"time": 1.0, "effect": "zoom_in", "strength": 0.5,
+                     "reason": "loud moment", "source": "loudness", "duration": 0.4}]}
+    assert Plan.from_dict(old).cues[0].explanation == ""

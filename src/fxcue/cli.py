@@ -45,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
             print("No effects suggested for this video.")
         for c in result.cues:
             print(f"{_clock(c.time):>8}  {c.effect:<11} {c.strength:.1f}  {c.reason}")
+            if c.explanation and c.is_visual:
+                print(f"{'':>10}{c.explanation}")
     return 0
 
 

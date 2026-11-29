@@ -14,6 +14,14 @@ REASONS = {
     "onset": "strong hit",
 }
 
+#: Used when a detector gives no detail of its own.
+DEFAULT_EXPLANATIONS = {
+    "scene_change": "A new shot starts here",
+    "loud_peak": "Noticeably louder than the rest of the clip",
+    "beat": "On the beat of the music",
+    "onset": "A sharp hit in the sound",
+}
+
 #: Suggested effect lengths in seconds (apps may ignore them).
 DEFAULT_DURATIONS = {
     "transition": 0.5,
@@ -64,9 +72,11 @@ class Rule:
                     effects[i] = self.strong_effect
                     break
         reason = REASONS.get(event.kind, event.kind.replace("_", " "))
+        explanation = event.detail or DEFAULT_EXPLANATIONS.get(event.kind, reason.capitalize())
         return [
             Cue(event.time, name, event.strength, reason, event.source,
-                duration=self.durations.get(name, 0.0), priority=self.priority)
+                duration=self.durations.get(name, 0.0), priority=self.priority,
+                explanation=explanation)
             for name in effects
         ]
 
